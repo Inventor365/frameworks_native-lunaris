@@ -713,6 +713,7 @@ void BpBinder::onFrozenStateChanged(bool isFrozen) {
     ALOGV("Sending frozen state change notification for proxy %p handle %d, isFrozen=%s\n", this,
           binderHandle(), isFrozen ? "true" : "false");
 
+    std::vector<sp<FrozenStateChangeCallback>> callbacksToRelease;
     RpcMutexUniqueLock _l(mLock);
     if (!mFrozen) {
         return;
@@ -731,6 +732,7 @@ void BpBinder::onFrozenStateChanged(bool isFrozen) {
                                          isFrozen ? FrozenStateChangeCallback::State::FROZEN
                                                   : FrozenStateChangeCallback::State::UNFROZEN);
                 i++;
+                callbacksToRelease.emplace_back(std::move(callback));
             } else {
                 mFrozen->callbacks.removeItemsAt(i);
             }

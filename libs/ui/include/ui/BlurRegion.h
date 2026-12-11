@@ -25,23 +25,31 @@
 namespace android {
 
 struct BlurRegion {
-    uint32_t blurRadius;
-    float cornerRadiusTL;
-    float cornerRadiusTR;
-    float cornerRadiusBL;
-    float cornerRadiusBR;
-    float alpha;
-    int left;
-    int top;
-    int right;
-    int bottom;
+    uint32_t blurRadius = 0;
+    float cornerRadiusTL = 0.0f;
+    float cornerRadiusTR = 0.0f;
+    float cornerRadiusBL = 0.0f;
+    float cornerRadiusBR = 0.0f;
+    float alpha = 0.0f;
+    int left = 0;
+    int top = 0;
+    int right = 0;
+    int bottom = 0;
+    float refraction = 0.0f;
+    float bevelWidth = 0.0f;
+    float chromatic = 0.0f;
+    float edgePower = 0.0f;
+
+    inline bool hasLiquidGlass() const { return refraction > 0.0f && bevelWidth > 0.0f; }
 
     inline bool operator==(const BlurRegion& other) const {
         return blurRadius == other.blurRadius && cornerRadiusTL == other.cornerRadiusTL &&
                 cornerRadiusTR == other.cornerRadiusTR && cornerRadiusBL == other.cornerRadiusBL &&
                 cornerRadiusBR == other.cornerRadiusBR && alpha == other.alpha &&
                 left == other.left && top == other.top && right == other.right &&
-                bottom == other.bottom;
+                bottom == other.bottom && refraction == other.refraction &&
+                bevelWidth == other.bevelWidth && chromatic == other.chromatic &&
+                edgePower == other.edgePower;
     }
 
     inline bool operator!=(const BlurRegion& other) const { return !(*this == other); }
@@ -59,6 +67,12 @@ static inline void PrintTo(const BlurRegion& blurRegion, ::std::ostream* os) {
     *os << "\n    .top = " << blurRegion.top;
     *os << "\n    .right = " << blurRegion.right;
     *os << "\n    .bottom = " << blurRegion.bottom;
+    if (blurRegion.hasLiquidGlass()) {
+        *os << "\n    .refraction = " << blurRegion.refraction;
+        *os << "\n    .bevelWidth = " << blurRegion.bevelWidth;
+        *os << "\n    .chromatic = " << blurRegion.chromatic;
+        *os << "\n    .edgePower = " << blurRegion.edgePower;
+    }
     *os << "\n}";
 }
 
@@ -79,7 +93,9 @@ struct hash<android::BlurRegion> {
     size_t operator()(const android::BlurRegion& region) const {
         return android::hashCombine(region.blurRadius, region.cornerRadiusTL, region.cornerRadiusTR,
                                     region.cornerRadiusBL, region.cornerRadiusBR, region.alpha,
-                                    region.left, region.top, region.right, region.bottom);
+                                    region.left, region.top, region.right, region.bottom,
+                                    region.refraction, region.bevelWidth, region.chromatic,
+                                    region.edgePower);
     }
 };
 } // namespace std

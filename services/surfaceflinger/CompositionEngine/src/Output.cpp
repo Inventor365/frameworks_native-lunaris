@@ -121,6 +121,30 @@ bool isLauncherBlurLayer(const compositionengine::OutputLayer* layer) {
             name.find("Home to launcher blur layer") != std::string_view::npos;
 }
 
+// SystemUI's own blurred windows: the shade, the status bar, the bouncer and
+// the volume panel. Their blur is short and light enough for the GPU's own
+// governor, so it does not hold the power HAL's EXPENSIVE_RENDERING floors.
+bool isSystemUiBlurLayer(const compositionengine::OutputLayer* layer) {
+    if (layer == nullptr) {
+        return false;
+    }
+    const char* debugName = layer->getLayerFE().getDebugName();
+    if (debugName == nullptr) {
+        return false;
+    }
+    const std::string_view name(debugName);
+    return name.find("com.android.systemui") != std::string_view::npos ||
+            name.find("NotificationShade") != std::string_view::npos ||
+            name.find("StatusBar") != std::string_view::npos ||
+            name.find("Bouncer") != std::string_view::npos ||
+            name.find("VolumeDialog") != std::string_view::npos;
+}
+
+// Blur that should not raise EXPENSIVE_RENDERING: the launcher's and SystemUI's.
+bool isSystemBlurLayer(const compositionengine::OutputLayer* layer) {
+    return isLauncherBlurLayer(layer) || isSystemUiBlurLayer(layer);
+}
+
 // Returns a ScaleVector (x, y) such that from.scale(x, y) = to',
 // where to' will have the same size as "to". In the case where "from" and "to"
 // start at the origin to'=to.
@@ -1472,7 +1496,7 @@ std::optional<base::unique_fd> Output::composeSurfaces(
             outputCompositionState.reusedClientComposition = true;
             const bool keepExpensiveRendering =
                     hasActiveBackgroundBlur(mLayerRequestingBackgroundBlur) &&
-                    !isLauncherBlurLayer(mLayerRequestingBackgroundBlur);
+                    !isSystemBlurLayer(mLayerRequestingBackgroundBlur);
             setExpensiveRenderingExpected(keepExpensiveRendering);
             // b/239944175 pass the fence associated with the buffer.
             return base::unique_fd(std::move(fd));
@@ -1485,10 +1509,11 @@ std::optional<base::unique_fd> Output::composeSurfaces(
     // Blur shaders are expensive, so boost the GPU frequency and reset it afterwards to save
     // battery. A color space conversion alone is cheap and would hold the boost through all GPU
     // composition.
-    const bool expensiveRenderingExpected = mLayerRequestingBackgroundBlur != nullptr;
-    if (expensiveRenderingExpected) {
-        setExpensiveRenderingExpected(true);
-    }
+    // The launcher's and SystemUI's blur don't count: on 2026-12-13 they held
+    // the floors on and off 1811 times in 9.5 h at ~800 mA while they lasted.
+    const bool expensiveRenderingExpected = mLayerRequestingBackgroundBlur != nullptr &&
+            !isSystemBlurLayer(mLayerRequestingBackgroundBlur);
+    setExpensiveRenderingExpected(expensiveRenderingExpected);
 
     std::vector<renderengine::LayerSettings> clientRenderEngineLayers;
     clientRenderEngineLayers.reserve(clientCompositionLayers.size());
